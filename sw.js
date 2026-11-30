@@ -1,14 +1,23 @@
-const CACHE_NAME = 'zuvo-shell-v1';
-const SHELL_FILES = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
+const CACHE_NAME = 'zuvo-shell-v3';
+const SHELL_FILES = ['./', './index.html', './manifest.json', './assets/i18n/workspaces.js', './assets/icons/icon.svg', './assets/icons/icon-192.png', './assets/icons/icon-512.png'];
+const CACHEABLE_ORIGINS = new Set([
+  'https://cdn.jsdelivr.net',
+  'https://cdnjs.cloudflare.com',
+  'https://fonts.googleapis.com',
+  'https://fonts.gstatic.com',
+  'https://tessdata.projectnaptha.com'
+]);
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(SHELL_FILES)));
-  event.waitUntil(self.skipWaiting());
+  event.waitUntil(Promise.all([
+    caches.open(CACHE_NAME).then(cache => cache.addAll(SHELL_FILES)),
+    self.skipWaiting()
+  ]));
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil(Promise.all([
-    caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)))),
+    caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('zuvo-shell-') && key !== CACHE_NAME).map(key => caches.delete(key)))),
     self.clients.claim()
   ]));
 });
@@ -16,9 +25,10 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const requestUrl = new URL(event.request.url);
-  if (requestUrl.origin !== self.location.origin) return;
+  const sameOrigin = requestUrl.origin === self.location.origin;
+  if (!sameOrigin && (!CACHEABLE_ORIGINS.has(requestUrl.origin) || event.request.mode === 'navigate' || event.request.destination === 'document')) return;
 
-  if (event.request.mode === 'navigate') {
+  if (sameOrigin && event.request.mode === 'navigate') {
     event.respondWith(fetch(event.request).then(async response => {
       if (response.ok) {
         try {
@@ -34,7 +44,7 @@ self.addEventListener('fetch', event => {
   event.respondWith(caches.match(event.request).then(async cached => {
     if (cached) return cached;
     const response = await fetch(event.request);
-    if (response.ok) {
+    if (response.ok || response.type === 'opaque') {
       try {
         const cache = await caches.open(CACHE_NAME);
         await cache.put(event.request, response.clone());

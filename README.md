@@ -8,6 +8,7 @@ Open `index.html` in a browser for the local tools, or serve the repository over
 
 ## Privacy and feature notes
 
+- The dashboard and all 12 tool workspaces support Bengali and English labels; generated Bengali applications remain in Bengali.
 - Photos and calculations are processed in the browser. Ordinary records are stored in this browser's `localStorage`; use **ডেটা ব্যাকআপ** to export them.
 - The PIN vault stores AES-GCM encrypted notes. A four-digit PIN is still weak against offline guessing; do not use it as a password manager for high-risk credentials. Losing the PIN means losing the notes.
 - OCR uses Tesseract.js 5 and downloads its recognition assets on first use, so OCR is not guaranteed to work offline. Speech recognition and web fonts may also need a network connection or browser support.
@@ -16,4 +17,4 @@ Open `index.html` in a browser for the local tools, or serve the repository over
 
 ## Deployment
 
-`.github/workflows/ci-cd.yml` validates the static site and deploys the `main` branch to GitHub Pages. Enable GitHub Pages with **GitHub Actions** as the build and deployment source in repository settings.
+`.github/workflows/ci-cd.yml` validates the static site and deploys the `main` branch to GitHub Pages. Enable GitHub Pages with **GitHub Actions** as the build and deployment source in repository settings. App icons and English workspace copy live under `assets/`; release blockers and payment-provider requirements are documented in [`docs/LAUNCH.md`](docs/LAUNCH.md).
