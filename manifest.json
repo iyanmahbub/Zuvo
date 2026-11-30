@@ -1,0 +1,30 @@
+{
+  "name": "Zuvo - দৈনন্দিন স্মার্ট সমাধান",
+  "short_name": "Zuvo",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#3730A3",
+  "description": "প্রতিদিনের জরুরি কাজ, ডকুমেন্ট টুলস ও স্মার্ট ইউটিলিটি এক জায়গায়।",
+  "icons": [
+    {
+      "src": "./assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

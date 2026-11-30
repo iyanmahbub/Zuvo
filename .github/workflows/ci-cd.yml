@@ -1,0 +1,119 @@
+name: Zuvo CI/CD Pipeline
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  ci-checks:
+    name: Validate HTML & Assets
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify required files exist
+        run: |
+          test -f index.html || (echo "Missing index.html" && exit 1)
+          test -f manifest.json || (echo "Missing manifest.json" && exit 1)
+          test -f sw.js || (echo "Missing service worker" && exit 1)
+          test -f assets/icons/icon-192.png || (echo "Missing 192px app icon" && exit 1)
+          test -f assets/icons/icon-512.png || (echo "Missing 512px app icon" && exit 1)
+          test -f assets/icons/icon.svg || (echo "Missing SVG app icon" && exit 1)
+          test -f assets/i18n/workspaces.js || (echo "Missing workspace translations" && exit 1)
+          test -f docs/LAUNCH.md || (echo "Missing launch readiness notes" && exit 1)
+
+      - name: Validate JSON syntax and manifest assets
+        run: |
+          python3 -m json.tool manifest.json > /dev/null
+          python3 - <<'PY'
+          import json
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.parse import urlsplit
+
+          root = Path.cwd()
+          manifest = json.loads(Path("manifest.json").read_text(encoding="utf-8"))
+          for icon in manifest.get("icons", []):
+              path = root / urlsplit(icon["src"]).path.lstrip("./")
+              assert path.is_file(), f"Missing manifest icon: {path}"
+
+          class LocalAssets(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.references = []
+              def handle_starttag(self, tag, attrs):
+                  for key, value in attrs:
+                      if key in {"src", "href"} and value:
+                          self.references.append(value)
+
+          html = Path("index.html").read_text(encoding="utf-8")
+          parser = LocalAssets()
+          parser.feed(html)
+          for reference in parser.references:
+              if reference.startswith(("http:", "https:", "//", "data:", "#", "mailto:", "tel:")):
+                  continue
+              path = root / urlsplit(reference).path.lstrip("./")
+              assert path.is_file(), f"Missing local page asset: {reference}"
+          assert './manifest.json' in html, "The PWA manifest link must be relative"
+          assert './assets/i18n/workspaces.js' in html, "Workspace translations are not loaded"
+          assert "'./assets/i18n/workspaces.js'" in Path("sw.js").read_text(encoding="utf-8"), "Translations are not cached offline"
+          PY
+
+      - name: Run HTML5 structural & script integrity check
+        run: |
+          python3 -c '
+          with open("index.html", "r", encoding="utf-8") as f:
+              html = f.read()
+          assert "<!DOCTYPE html>" in html or "<!doctype html>" in html, "Missing DOCTYPE"
+          assert "</html>" in html, "Truncated HTML file"
+          assert "<script>" in html and "</script>" in html, "Missing inline JS"
+          print("All HTML & JS integrity checks passed!")
+          '
+
+      - name: Check inline JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("index.html").read_text(encoding="utf-8")
+          match = re.search(r"<script>(.*?)</script>", html, re.DOTALL)
+          assert match, "Missing inline JavaScript"
+          Path("/tmp/zuvo-inline.js").write_text(match.group(1), encoding="utf-8")
+          PY
+          node --check /tmp/zuvo-inline.js
+          node --check sw.js
+          node --check assets/i18n/workspaces.js
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: ci-checks
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
