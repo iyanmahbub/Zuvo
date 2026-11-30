@@ -1,0 +1,89 @@
+name: Zuvo CI/CD Pipeline
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  ci-checks:
+    name: Validate HTML & Assets
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify required files exist
+        run: |
+          test -f index.html || (echo "Missing index.html" && exit 1)
+          test -f manifest.json || (echo "Missing manifest.json" && exit 1)
+          test -f sw.js || (echo "Missing service worker" && exit 1)
+          test -f icon-192.png || (echo "Missing 192px app icon" && exit 1)
+          test -f icon-512.png || (echo "Missing 512px app icon" && exit 1)
+
+      - name: Validate JSON syntax and manifest assets
+        run: |
+          python3 -m json.tool manifest.json > /dev/null
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          manifest = json.loads(Path("manifest.json").read_text(encoding="utf-8"))
+          for icon in manifest.get("icons", []):
+              path = Path(icon["src"].removeprefix("./"))
+              assert path.is_file(), f"Missing manifest icon: {path}"
+          PY
+
+      - name: Run HTML5 structural & script integrity check
+        run: |
+          python3 -c '
+          with open("index.html", "r", encoding="utf-8") as f:
+              html = f.read()
+          assert "<!DOCTYPE html>" in html or "<!doctype html>" in html, "Missing DOCTYPE"
+          assert "</html>" in html, "Truncated HTML file"
+          assert "<script>" in html and "</script>" in html, "Missing inline JS"
+          print("All HTML & JS integrity checks passed!")
+          '
+
+      - name: Check inline JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("index.html").read_text(encoding="utf-8")
+          match = re.search(r"<script>(.*?)</script>", html, re.DOTALL)
+          assert match, "Missing inline JavaScript"
+          Path("/tmp/zuvo-inline.js").write_text(match.group(1), encoding="utf-8")
+          PY
+          node --check /tmp/zuvo-inline.js
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: ci-checks
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
