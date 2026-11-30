@@ -184,7 +184,7 @@
       }else renderCards();
       renderCategories();
     }
-    function setTheme(theme){document.documentElement.dataset.theme=theme;safeSet(STORE.theme,theme);const button=$('#themeButton');button.innerHTML=theme==='dark'?'<i class="fa-regular fa-sun" aria-hidden="true"></i>':'<i class="fa-regular fa-moon" aria-hidden="true"></i>';button.setAttribute('aria-label',theme==='dark'?'লাইট মোড চালু করুন':'ডার্ক মোড চালু করুন');}
+    function setTheme(theme){document.documentElement.dataset.theme=theme;safeSet(STORE.theme,theme);const button=$('#themeButton');button.textContent=theme==='dark'?'☀':'☾';button.setAttribute('aria-label',theme==='dark'?'লাইট মোড চালু করুন':'ডার্ক মোড চালু করুন');}
     function isPro(){const trial=safeGet(STORE.trial,null);return Boolean(trial&&Number(trial.expiresAt)>Date.now());}
     function pointsValue(){return Math.max(0,Number(safeGet(STORE.points,0))||0);}
     function refreshPro(){if(proExpiryTimer)clearTimeout(proExpiryTimer);const button=$('#proButton');const trial=safeGet(STORE.trial,null);const expiresAt=trial?Number(trial.expiresAt):0;const active=expiresAt>Date.now();button.textContent=active?'PRO 👑':'Zuvo Pro · ৯৯৳';if(active)proExpiryTimer=setTimeout(refreshPro,Math.min(expiresAt-Date.now()+50,2147483647));}
